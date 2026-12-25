@@ -57,6 +57,7 @@ function render(v){
  ${v.canvas?`<canvas id="pad" width="600" height="600" aria-label="Pizarra"></canvas>${v.canvas==='draw'?`<div class="chips" style="justify-content:center;margin:10px 0">${['#190f33','#d3124f','#0b8566','#1d8fe0','#ffb81c','#8a5a2b'].map((c,i)=>`<button class="chip swatch" data-a="ink" data-v="${c}" style="background:${c}" aria-label="Color ${i+1}" aria-pressed="false"></button>`).join('')}<button class="chip" data-a="clear">Borrar todo</button></div>`:''}`:''}
  ${v.input?`<form class="card row" id="f"><input class="field" id="gs" data-q="${esc(v.input.a+v.round)}" maxlength="80" autocomplete="off" placeholder="${esc(v.input.ph)}"><button class="btn g" style="flex:0 0 96px;margin:0">Enviar</button></form>`:''}
  ${v.cats?`<div class="card" style="margin-top:14px"><h3>Categoría (Mentiroso, Dibuja y Mímica)</h3>${chips('cat',v.cats.map(c=>[c,c]),v.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear con IA</button></div>`:''}
+ ${v.card?roleCard(v.card.imp,v.card.word,v.card.hint):''}
  ${v.games?`<div class="games" style="margin-top:8px">${v.games.map(g=>`<button class="game" style="--a:${g.c};${g.off?'opacity:.5':''}" data-a="act" data-v="${esc(JSON.stringify(['_start',g.k]))}" ${g.off?'disabled':''}>${I(HOW[g.k][0])}<b>${HOW[g.k][1]}</b><small>${g.off?'Mínimo '+g.min:''}</small></button>`).join('')}</div>`:''}
  ${v.play==='gifts'?'<div id="area"></div><h2 style="text-align:center;margin:8px" id="mine"></h2><div id="board"></div>':''}
  ${v.play==='reflex'?`<div class="orb" id="orb" style="background:${v.go?'#12a457':'#c8102e'}">${v.done?'Listo':v.go?'¡TOCA!':'Espera…'}</div>`:''}
@@ -75,7 +76,7 @@ function render(v){
   $('#f').onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(t){send(v.input.a,t);i.value=''}}}
  if(v.canvas)pad(v.canvas==='draw');
  if(v.fx==='win'){confetti();fanfare()}else if(v.fx==='boom'){boom();confetti()}else if(v.fx==='ding')ding();
- clockTick();
+ clockTick();holdCard();if(v.drum)drumroll();
  if(v.count){let n=3;const step=()=>{const e=$('#cnt');if(!e)return;e.textContent=n||'¡YA!';tone(n?520:1040,.2);e.style.animation='none';e.offsetWidth;e.style.animation='';if(n--)setTimeout(step,850)};step()}
  if(v.play==='gifts')gifts();else clearInterval(giftT);
  if(v.play==='reflex')reflex(v);
@@ -102,13 +103,12 @@ function pad(canDraw){const el=$('#pad');paint();if(!canDraw)return;let p=null,b
 /* ---------- eventos, latidos y juegos táctiles ---------- */
 let lastRx=Date.now(),beatT,evilT,seen={},standings=[];
 const ev=(to,o)=>{const m={...o,to};if(to==='*'){pub('/e',m);onEvent(m)}else if(to===me.id)onEvent(m);else pub('/e',m)};
-function onEvent(o){if(o.fx==='laugh')laugh();else if(o.fx==='ring')ringBell(o.note);else if(o.fx==='board')drawBoard(o.list);else if(o.fx==='buzz'){nope();buzz([200,80,200])}}
+function onEvent(o){if(o.fx==='ring')ringBell(o.note);else if(o.fx==='board')drawBoard(o.list);else if(o.fx==='buzz'){nope();buzz([200,80,200])}}
 function startBeat(){stopBeat();lastRx=Date.now();
  beatT=setInterval(()=>{if(isHost){const now=Date.now();let ch=false;R.players.forEach(p=>{if(p.id!==me.id&&p.on&&now-(seen[p.id]||now)>15000){p.on=false;ch=true}seen[p.id]=seen[p.id]||now});if(ch&&G?.stage==='intro')checkReady();sync()}
    else{pub('/a',{id:me.id,a:'ping'});if(Date.now()-lastRx>12000){net(false);send('join')}}},4000);
- if(isHost)laughLoop()}
+}
 function stopBeat(){clearInterval(beatT);clearTimeout(evilT);clearInterval(giftT);seen={};G?.stopT?.()}
-function laughLoop(){clearTimeout(evilT);evilT=setTimeout(()=>{if(G&&G.stage==='play'&&G.k==='liar'&&(G.ph==='clue'||G.ph==='vote')){const on=R.players.filter(p=>p.on);if(on.length)ev(rnd(on).id,{fx:'laugh'})}laughLoop()},12000+Math.random()*16000)}
 function ringBell(f){f=+f||880;tone(f,1,'sine',0,.3);tone(f*2.01,.6,'sine',0,.12);tone(f*3,.3,'sine',0,.06);buzz(60);const b=$('#bell');if(b){b.classList.remove('ring');b.offsetWidth;b.classList.add('ring')}}
 let giftT,giftN=0,giftRound='';
 function gifts(){const area=$('#area');if(!area)return;clearInterval(giftT);if(giftRound!==strokeRound){giftRound=strokeRound;giftN=0;standings=[]}let sent=-1;const show_=()=>$('#mine')&&($('#mine').textContent='Atrapados: '+giftN);show_();drawBoard(standings);
@@ -141,6 +141,7 @@ function hostMsg(m){if(!R||typeof m?.id!=='string'||typeof m.a!=='string')return
  if(m.a[0]==='_'){if(m.id!==me.id)return;
   if(m.a==='_lobby'){noTimer();G?.stopT?.();G=null}else if(m.a==='_cat')pick.cat=m.v;
   else if(m.a==='_start'){const g=NET[m.v];if(!g||online_().length<g.min)return;noTimer();G={k:m.v,n:1,end:0,stage:'intro',ready:{}}}
+  else if(m.a==='_cfg'){if(m.v==='hint')pick.hint=pick.hint===false;else pick.imp=(pick.imp||1)%3+1}
   else if(m.a==='_go'){if(G?.stage==='intro')countdown()}
   else if(m.a==='_kick')R.players=R.players.filter(x=>x.id!==m.v);
   else G&&NET[G.k].act(p,m.a,m.v);return sync()}
@@ -149,7 +150,7 @@ function hostMsg(m){if(!R||typeof m?.id!=='string'||typeof m.a!=='string')return
 function checkReady(){if(G?.stage==='intro'&&all(R.players.map(p=>p.id),G.ready))countdown()}
 function countdown(){G.stage='count';G.n++;const g=G;hostT=setTimeout(()=>{if(G!==g)return;g.stage='play';g.end=0;NET[g.k].start();sync()},3600)}
 function preview(p){if(G.stage==='count')return{title:HOW[G.k][1],count:1,round:'count'+G.n,noClock:1};
- return{title:'Cómo se juega',how:G.k,music:'jingle',ready:R.players.filter(x=>x.on).map(x=>[x.name,!!G.ready[x.id]]),buttons:G.ready[p.id]?[]:[{a:'ready',t:'¡Estoy listo!',s:'g'}],host:p.id===me.id?[{a:'_go',t:'Empezar ya'}]:[]}}
+ return{title:'Cómo se juega',how:G.k,music:'jingle',ready:R.players.filter(x=>x.on).map(x=>[x.name,!!G.ready[x.id]]),buttons:G.ready[p.id]?[]:[{a:'ready',t:'¡Estoy listo!',s:'g'}],host:p.id===me.id?[...(G.k==='liar'?[{a:'_cfg',v:'imp',t:'Impostores: '+(pick.imp||1)+' (toca para cambiar)'},{a:'_cfg',v:'hint',t:'Pista al impostor: '+(pick.hint===false?'No':'Sí')}]:[]),{a:'_go',t:'Empezar ya'}]:[]}}
 function lobby(p){const h=p.id===me.id,n=online_().length,list=R.players.map(x=>[x.name+(x.on?'':' (desconectado)'),x.score+' pts']);
  if(!h)return{title:'Sala de juego',icon:'party',big:'¡Ya estás dentro!',text:'Espera a que el anfitrión elija el juego.',list};
  const cats=Object.keys(wordCats());if(!cats.includes(pick.cat))pick.cat='Navidad';
@@ -164,24 +165,32 @@ const tally=votes=>{const c={};Object.values(votes).forEach(v=>c[v]=(c[v]||0)+1)
 
 const NET={
 /* El Mentiroso */
-liar:{name:'El Mentiroso',min:3,s:'',
- start(){const ids=shuffle(online_().map(p=>p.id)),cat=pick.cat,list=wordCats()[cat];const word=draw('nl'+cat,list);
-  Object.assign(G,{ph:'clue',ids,cat,word,liar:rnd(ids),turn:0,clues:[],votes:{},res:'',opts:shuffle([word,...shuffle(list.filter(w=>w!==word)).slice(0,5)])})},
- view(p){const liar=p.id===G.liar,inG=G.ids.includes(p.id),clues=G.clues.map(([i,t])=>[name(i),t]);
-  const secret=!inG?'Entras en la próxima ronda':liar?'ERES EL MENTIROSO':G.word;
-  if(G.ph==='clue'){const t=G.ids[G.turn];return{title:'El Mentiroso',music:'suspense',icon:liar?'liar':'secret',small:liar?'Categoría: '+G.cat:'Palabra secreta',big:secret,text:t===p.id?'¡Tu turno! Da una pista sin decir la palabra.':`Turno de ${name(t)}`,list:clues,
-    input:t===p.id?{a:'clue',ph:'Tu pista'}:null,buttons:t===p.id?[{a:'clue',v:'(dicha en voz alta)',t:'Ya la dije en voz alta',s:'g'}]:[],host:p.id===me.id?[{a:'_skip',t:'Saltar turno'}]:[]}}
-  if(G.ph==='vote')return{title:'Voten',music:'suspense',small:secret,icon:'mas',big:'¿Quién miente?',text:G.votes[p.id]?`Votaste por ${name(G.votes[p.id])}. Faltan ${G.ids.filter(i=>!G.votes[i]).length}.`:'Toca a tu sospechoso.',list:clues,buttons:inG&&!G.votes[p.id]?choose('vote',G.ids.filter(i=>i!==p.id)):[],host:p.id===me.id?[{a:'_skip',t:'Cerrar votación'}]:[]};
-  if(G.ph==='guess')return{title:'¡Atrapado!',icon:'target',big:name(G.liar),text:liar?'Última oportunidad: ¿cuál era la palabra?':'Era el mentiroso. Ahora intenta adivinar la palabra…',buttons:liar?G.opts.map(w=>({a:'guess',v:w,t:w})):[],host:p.id===me.id?[{a:'_skip',t:'Cerrar sin adivinar'}]:[]};
-  return{title:'Resultado',icon:G.res==='town'?'party':'devil',fx:'win',big:G.res==='town'?'¡Ganan los inocentes!':'¡Gana el mentiroso!',text:`Mentiroso: ${name(G.liar)}. La palabra era ${G.word}.`,list:ranking(),host:p.id===me.id?[{a:'_again',t:'Otra ronda',s:'g'}]:[]}},
- act(p,a,v){const next=()=>{if(++G.turn>=G.ids.length)G.ph='vote'};
-  const count=()=>{const t=tally(G.votes);if(t.top.length===1&&t.top[0]===G.liar)G.ph='guess';else this.finish('liar')};
-  if(a==='clue'&&G.ph==='clue'&&p.id===G.ids[G.turn]){G.clues.push([p.id,String(v).slice(0,60)]);next()}
-  else if(a==='vote'&&G.ph==='vote'&&G.ids.includes(p.id)&&G.ids.includes(v)){G.votes[p.id]=v;if(all(G.ids,G.votes))count()}
-  else if(a==='guess'&&G.ph==='guess'&&p.id===G.liar)this.finish(v===G.word?'liar':'town');
-  else if(a==='_skip'){if(G.ph==='clue')next();else if(G.ph==='vote')count();else if(G.ph==='guess')this.finish('town')}
+liar:{name:'El Mentiroso',min:3,
+ start(){const ids=shuffle(online_().map(p=>p.id)),cat=pick.cat,word=draw('nl'+cat,wordCats()[cat]);
+  const max=ids.length>=7?3:ids.length>=5?2:1;
+  Object.assign(G,{ph:'role',ids,cat,word,imps:shuffle(ids).slice(0,Math.min(pick.imp||1,max)),alive:[...ids],hint:pick.hint!==false,seen:{},votes:{},out:null,round:1,first:rnd(ids),town:false})},
+ view(p){const h=p.id===me.id,inG=G.ids.includes(p.id),imp=G.imps.includes(p.id),live=G.alive.includes(p.id);
+  const card=inG?{imp,word:imp?'':G.word,hint:imp&&G.hint?G.cat:''}:null;
+  const v={title:'El Mentiroso',card,round:'liar'+G.n+G.ph+G.round};
+  if(G.ph==='role')return{...v,small:`${G.ids.filter(i=>G.seen[i]).length} de ${G.ids.length} listos`,buttons:inG&&!G.seen[p.id]?[{a:'seen',t:'Ya vi mi rol',s:'g'}]:[],host:h?[{a:'_skip',t:'Empezar a hablar'}]:[]};
+  if(G.ph==='talk')return{...v,small:`Ronda ${G.round} · empieza`,big:name(G.first),text:live?'Una palabra cada uno, en voz alta. Luego debatan.':'Quedaste fuera. ¡No des pistas!',host:h?[{a:'_skip',t:'Abrir votación',s:'y'}]:[]};
+  if(G.ph==='vote')return{...v,card:null,icon:'mas',big:'¿Quién es el impostor?',text:`Votaron ${Object.keys(G.votes).length} de ${G.alive.length}`,buttons:live&&!G.votes[p.id]?choose('vote',G.alive.filter(i=>i!==p.id)):[],host:h?[{a:'_skip',t:'Cerrar votación'}]:[]};
+  if(G.ph==='drum')return{...v,card:null,icon:'drum',drum:1,big:G.out?`${name(G.out)} es…`:'Contando votos…'};
+  if(G.ph==='result'){const hit=G.imps.includes(G.out);return{...v,card:null,icon:!G.out?'clock':hit?'target':'devil',fx:!G.out?'':hit?'win':'boom',big:!G.out?'¡Empate!':hit?'¡Era impostor!':'Era inocente',text:!G.out?'Nadie sale. Debatan un poco más.':`${name(G.out)} queda fuera.`,host:h?[{a:'_skip',t:'Siguiente ronda',s:'g'}]:[]}}
+  if(G.ph==='guess')return{...v,card:imp?card:null,icon:'target',fx:'win',big:`¡Atraparon a ${name(G.out)}!`,text:p.id===G.out?'Última oportunidad: di en voz alta la palabra secreta.':'El impostor puede salvarse si dice la palabra.',host:h?[{a:'_no',t:'No adivinó',s:'g'},{a:'_yes',t:'¡Sí adivinó!',s:''}]:[]};
+  return{...v,card:null,icon:G.town?'party':'devil',fx:'win',big:G.town?'¡Ganan los inocentes!':'¡Gana el impostor!',text:`Impostor: ${G.imps.map(name).join(', ')}. La palabra era ${G.word}.`,list:ranking(),host:h?[{a:'_again',t:'Otra ronda',s:'g'}]:[]}},
+ act(p,a,v){
+  if(a==='seen'&&G.ph==='role'){G.seen[p.id]=1;if(G.ids.every(i=>G.seen[i]||!P(i)?.on))G.ph='talk'}
+  else if(a==='vote'&&G.ph==='vote'&&G.alive.includes(p.id)&&G.alive.includes(v)){G.votes[p.id]=v;if(all(G.alive,G.votes))this.count()}
+  else if(a==='_skip'){if(G.ph==='role')G.ph='talk';else if(G.ph==='talk'){G.ph='vote';G.votes={}}else if(G.ph==='vote')this.count();else if(G.ph==='result'){G.round++;G.ph='talk';G.first=rnd(G.alive)}}
+  else if((a==='_no'||a==='_yes')&&G.ph==='guess')this.finish(a==='_no')
   else if(a==='_again'&&G.ph==='end'){G.n++;this.start()}},
- finish(r){G.ph='end';G.res=r;G.ids.forEach(i=>{const p=P(i);if(!p)return;if(r==='town'){if(i!==G.liar)p.score+=2}else if(i===G.liar)p.score+=4})}},
+ count(){const t=tally(G.votes);G.out=t.top.length===1?t.top[0]:null;G.ph='drum';const g=G,n=G.n,r=G.round;
+  setTimeout(()=>{if(G!==g||g.n!==n||g.round!==r||g.ph!=='drum')return;this.reveal();sync()},2600)},
+ reveal(){if(!G.out){G.ph='result';return}G.alive=G.alive.filter(i=>i!==G.out);
+  const left=G.alive.filter(i=>G.imps.includes(i)).length;
+  if(G.imps.includes(G.out)&&!left)G.ph='guess';else if(left&&left>=G.alive.length-left)this.finish(false);else G.ph='result'},
+ finish(town){G.ph='end';G.town=town;G.ids.forEach(i=>{const p=P(i);if(p&&town!==G.imps.includes(i))p.score+=town?2:4})}},
 
 /* Roles secretos */
 thief:{name:'El ladrón de regalos (roles secretos)',min:4,s:'g',

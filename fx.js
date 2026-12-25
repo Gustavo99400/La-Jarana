@@ -1,4 +1,4 @@
-/* ---------- Navidad: sonido, música, risas y animaciones ---------- */
+/* ---------- Navidad: sonido, música y animaciones ---------- */
 document.addEventListener('pointerdown',()=>{if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}},{capture:true});
 let song=null,songT,step=0;
 /* Cascabeles (melodía tradicional de 1857) y bases de tensión */
@@ -11,16 +11,7 @@ const SONGS={
  race:{ms:180,n:[C,0,E,0,Gn,0,E,0,D,0,F,0,880,0,F,0],play:(f,i)=>{if(f)tone(f,.16,'triangle',0,.06);if(i%4===0)tone(90,.1,'sine',0,.2)}}
 };
 function music(name){name=name||null;if(name===song)return;song=name;step=0;clearInterval(songT);if(!name)return;const s=SONGS[name];songT=setInterval(()=>{if(document.hidden||muted)return;const i=step++%s.n.length;s.play(s.n[i],i)},s.ms)}
-/* risa malvada sintetizada: «¡ja, ja, ja!» */
-function laugh(){if(!muted)try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
- [0,.24,.46,.66,.85,1.03,1.22].forEach((t,i)=>{const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+t,long=i===6?.7:.17,f=190-i*13;
-  o.type='sawtooth';o.frequency.setValueAtTime(f*1.25,a);o.frequency.exponentialRampToValueAtTime(f*.75,a+long);
-  g.gain.setValueAtTime(.001,a);g.gain.exponentialRampToValueAtTime(.9,a+.035);g.gain.exponentialRampToValueAtTime(.001,a+long);
-  [700,1150,2500].forEach(hz=>{const b=ac.createBiquadFilter();b.type='bandpass';b.frequency.value=hz;b.Q.value=7;o.connect(b).connect(g)});
-  g.connect(ac.destination);o.start(a);o.stop(a+long)})}catch{}
- buzz([80,60,80,60,200]);spook()}
 function overlay(cls,html,ms){const d=document.createElement('div');d.className='ov '+cls;d.innerHTML=html;document.body.append(d);setTimeout(()=>d.remove(),ms)}
-const spook=()=>overlay('spook',I('devil')+'<b>¡JA, JA, JA!</b>',1900);
 const danger=on=>document.body.classList.toggle('danger',!!on);
 
 flakes.length=18;
@@ -38,7 +29,7 @@ function scene(){let lights='';for(let i=0;i<22;i++){const row=i%4,y=88+row*30,w
 $('#lights').innerHTML=`<svg viewBox="0 0 420 62" preserveAspectRatio="xMidYMin slice">${[0,1,2,3].map(i=>`<path d="M${i*105} 0q52 34 105 0" fill="none" stroke="#176b41" stroke-width="13" stroke-linecap="round"/><path d="M${i*105} 0q52 34 105 0" fill="none" stroke="#2a9a5f" stroke-width="5" stroke-dasharray="2 7"/>`).join('')}${[...Array(12)].map((_,i)=>{const x=18+i*35,p=(x%105)/105,y=68*p*(1-p);return `<g class="ball" style="animation-delay:${-i*.37}s;transform-origin:${x}px ${y}px"><path d="M${x} ${y}v12" stroke="#e8c46a" stroke-width="2"/><circle cx="${x}" cy="${y+20}" r="9" fill="${['#e5283f','#ffd23f','#4cc3ff','#fff'][i%4]}"/><circle cx="${x-3}" cy="${y+17}" r="2.5" fill="#fff" opacity=".8"/></g>`}).join('')}</svg>`;
 /* ---------- explicación previa de cada juego ---------- */
 const HOW={
- liar:['liar','El Mentiroso',['Cada uno ve en secreto la palabra. Uno solo no la sabe: es el mentiroso.','Por turnos, den una pista sin decir la palabra.','Voten quién miente. Si lo atrapan, aún puede salvarse adivinando.','Cuidado: a ratos suena una risa malvada en un celular cualquiera. No delata a nadie… ¿o sí?']],
+ liar:['liar','El Mentiroso',['Todos reciben la misma palabra secreta, menos el impostor.','Mantén presionada tu carta para verla sin que nadie mire.','Por turnos, cada uno dice en voz alta UNA palabra relacionada.','Debatan y voten: el más votado queda fuera.','Los inocentes ganan si sacan al impostor. El impostor gana si sobrevive o adivina la palabra.']],
  charades:['charades','Charadas',['Un equipo juega contra el reloj.','Actúa sin hablar, o ponte el celular en la frente.','Toquen «Acertó» o «Pasar». Gana quien junte más puntos.']],
  tabu:['tabu','Palabra prohibida',['Haz que tu equipo adivine la palabra.','No puedes decir ninguna de las palabras en rojo.','Alguien del otro equipo vigila.']],
  bomb:['bomb','La bomba',['Sale un tema. Di una respuesta y pasa la bomba.','No se vale repetir.','La mecha es secreta: quien la tenga al explotar, pierde.']],
@@ -96,3 +87,14 @@ cup:`<path ${l('#e8a200',5)} d="M18 12H7q0 17 14 17M46 12h11q0 17-14 17"/><path 
 star:`<path ${f('Y')} d="M32 3l8 19 21 2-16 14 5 21-18-11-18 11 5-21L3 24l21-2z"/><path ${l('#fff',2.5)} d="M24 29l6-14"/>${spark(54,10,1.2)}${spark(10,52,1)}`,
 people:`<circle ${f('W')} cx="44" cy="30" r="12" style="fill:#ffd9b3"/><path ${f('G')} d="M27 61q0-19 17-19t18 19z"/><path ${f('G')} d="M32 24l12-21 12 21q-12-6-24 0z"/><circle ${f('W')} cx="21" cy="28" r="13" style="fill:#ffd9b3"/><path ${f('R')} d="M2 61q0-19 19-19t19 19z"/>${hat(20,18,.65,-5)}${eyes(29,17,26)}${eyes(31,40,49)}`
 });}
+
+/* carta secreta: solo se ve mientras la mantienes presionada */
+let holding=false;
+const roleCard=(imp,word,hint)=>`<div class="secret${holding?' open':''}" id="secret" role="button" tabindex="0" aria-label="Mantén presionado para ver tu rol">
+ <div class="face cf">${I('secret')}<b>Mantén presionado</b><small>para ver tu rol</small></div>
+ <div class="face cb${imp?' imp':''}">${I(imp?'devil':'star')}${imp?`<b>IMPOSTOR</b><small>${hint?'Pista: '+esc(hint):'Disimula y descubre la palabra'}</small>`:`<small>La palabra es</small><b>${esc(word)}</b><small>Eres inocente</small>`}</div></div>`;
+function holdCard(){const c=$('#secret');if(!c)return;const on=()=>{holding=true;c.classList.add('open');buzz(30)};
+ c.onpointerdown=e=>{e.preventDefault();on()};c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();on()}};c.onkeyup=()=>release();c.oncontextmenu=e=>e.preventDefault()}
+const release=()=>{holding=false;$('#secret')?.classList.remove('open')};
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',release);
+function drumroll(){for(let i=0;i<18;i++)tone(130+i*3,.07,'square',i*(.11-i*.002),.08)}

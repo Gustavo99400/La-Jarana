@@ -154,6 +154,15 @@ body.danger main .emo,body.danger .bomb{animation:shake .15s linear infinite}
 .bulb{animation-duration:2.6s}.star{animation-duration:3s}
 .game svg{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#ffffff55 0,#ffffff1c 55%,transparent 70%);filter:drop-shadow(0 4px 3px #0006)}
 .game.big svg{width:138px;height:138px}
+.secret{position:relative;height:300px;margin:8px 0 16px;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.face{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px;text-align:center;border-radius:28px;border:5px solid var(--gold);box-shadow:0 10px 24px #0008;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .28s}
+.face svg{width:110px;height:110px;pointer-events:none}
+.face b{font:700 clamp(32px,10vw,52px)/1.1 var(--display);overflow-wrap:anywhere}
+.face small{font-size:15px}
+.cf{background:repeating-linear-gradient(45deg,#c8102e 0 20px,#b00d27 20px 40px)}
+.cb{background:var(--card);color:var(--ink);transform:rotateY(180deg)}
+.cb.imp{background:radial-gradient(#5a0d1c,#1a0208);color:#fff}.cb.imp b{color:#ff5a6b}
+.secret.open .cf{transform:rotateY(-180deg)}.secret.open .cb{transform:rotateY(0)}
 </style>
 <canvas id="snow"></canvas><canvas id="fx"></canvas>
 <div class="picado" id="lights" aria-hidden="true"></div>
@@ -317,32 +326,26 @@ function board(){const r=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
  {home,zero:(_,b)=>{if(b.dataset.sure){scores={};save('scores',scores);board()}else{b.dataset.sure=1;b.textContent='Toca otra vez para borrar'}}})}
 
 /* ---------- El Mentiroso ---------- */
-const liarCfg={cat:'Navidad',n:1,hint:true,min:3};
+const liarCfg={cat:'Navidad',n:1,hint:true};
 function liar(){stop();if(players.length<3)return people(liar,3);
  const cats=wordCats();if(!cats[liarCfg.cat])liarCfg.cat='Navidad';
- const max=Math.max(1,Math.floor((players.length-1)/2));liarCfg.n=Math.min(liarCfg.n,max,3);
- show(head('El Mentiroso')+`<div class="card"><p>Cada uno ve la palabra secreta en privado. El mentiroso no la sabe y tiene que disimular. Por turnos digan <b>una sola pista</b> y luego voten.</p></div>
- <div class="card"><h3>Categoría</h3>${chips('cat',Object.keys(cats).map(c=>[c,c]),liarCfg.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear otra con IA</button></div>
- <div class="card"><h3>Mentirosos</h3>${chips('n',[1,2,3].filter(n=>n<=max).map(n=>[n,n]),liarCfg.n)}<h3 style="margin-top:14px">¿El mentiroso ve la categoría?</h3>${chips('hint',[[1,'Sí (fácil)'],[0,'No (difícil)']],+liarCfg.hint)}</div>
- <button class="btn" data-a="play">¡Repartir! (${players.length} jugadores)</button><button class="btn o" data-a="people">Cambiar jugadores</button>`,
+ const max=players.length>=7?3:players.length>=5?2:1;liarCfg.n=Math.min(liarCfg.n,max);
+ show(head('El Mentiroso')+`<div class="card"><h3>Categoría</h3>${chips('cat',Object.keys(cats).map(c=>[c,c]),liarCfg.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear otra con IA</button></div>
+ <div class="card"><h3>Impostores</h3>${chips('n',[1,2,3].filter(n=>n<=max).map(n=>[n,n]),liarCfg.n)}<h3 style="margin-top:14px">¿Pista para el impostor?</h3>${chips('hint',[[1,'Ve la categoría'],[0,'Nada']],+liarCfg.hint)}</div>
+ <button class="btn" data-a="play">¡Repartir roles! (${players.length})</button><button class="btn o" data-a="people">Cambiar jugadores</button>`,
  {home,cat:v=>{liarCfg.cat=v;liar()},n:v=>{liarCfg.n=+v;liar()},hint:v=>{liarCfg.hint=v==='1';liar()},ai:()=>aiScreen('words',liar),people:()=>people(liar,3),play:liarDeal})}
 function liarDeal(){awake();const word=draw('liar'+liarCfg.cat,wordCats()[liarCfg.cat]);
- const liars=shuffle(players).slice(0,liarCfg.n);let i=0;
- const pass=()=>show(`<div class="stage big-c">${EMO('phone')}<p>Pasa el celular a</p><div class="word">${esc(players[i])}</div><p class="mut">Que nadie más mire</p></div><button class="btn" data-a="see">Ver mi secreto</button><button class="btn o" data-a="home">Salir</button>`,{home,see:secret});
- const secret=()=>{const l=liars.includes(players[i]);ding();
-  show(`<div class="stage big-c">${l?`${EMO('liar')}<div class="word" style="color:#ff7a9a">¡Eres el MENTIROSO!</div><p>${liarCfg.hint?'Categoría: '+esc(liarCfg.cat):'No sabes ni la categoría. ¡Disimula!'}</p>`:`${EMO('secret')}<p>La palabra secreta es</p><div class="word" style="color:var(--gold)">${esc(word)}</div><p class="mut">${esc(liarCfg.cat)}</p>`}</div><button class="btn g" data-a="ok">Ocultar y continuar</button>`,{ok:()=>{++i<players.length?pass():talk()}})};
- const talk=()=>{const first=rnd(players);let t=180;music('suspense');const evil=()=>later(()=>{laugh();evil()},14000+Math.random()*22000);evil();
-  show(`<div class="stage big-c">${EMO('talk')}<p>Empieza</p><div class="word">${esc(first)}</div><p>Una pista cada uno, sin decir la palabra. Después, debatan.</p><div class="timer" id="t">3:00</div></div><button class="btn" data-a="vote">¡Votar!</button>`,{vote});
-  const tick=()=>{if(t<=0){fanfare();return}t--;$('#t').textContent=`${t/60|0}:${String(t%60).padStart(2,'0')}`;if(t<=10){$('#t').classList.add('low');tone(600,.06)}later(tick,1000)};later(tick,1000)};
- const vote=()=>{stop();show(`<div class="big-c"><h2>¿A quién acusan?</h2><p class="mut" style="margin:8px 0">A la cuenta de tres señalen, y toquen al más señalado.</p></div>${players.map(p=>`<button class="btn o" data-a="pick" data-v="${esc(p)}">${esc(p)}</button>`).join('')}`,{pick:reveal})};
- const reveal=who=>{music(null);show(`<div class="stage big-c">${EMO('drum')}<div class="word">${esc(who)} es…</div></div>`);
-  [0,.25,.5,.75,1,1.2,1.4,1.55,1.7].forEach(t=>tone(150,.1,'square',t));
-  later(()=>{const hit=liars.includes(who);
-   if(hit){fanfare();confetti();show(`<div class="stage big-c">${EMO('target')}<div class="word">¡Mentiroso atrapado!</div><p>Última oportunidad: que ${esc(who)} adivine la palabra secreta en voz alta.</p></div><button class="btn g" data-a="r" data-v="0">No adivinó</button><button class="btn" data-a="r" data-v="1">¡Sí adivinó!</button>`,{r:v=>end(v==='1'?'liar2':'town')})}
-   else{boom();end('liar')}},1900)};
- const end=res=>{if(res==='town')players.filter(p=>!liars.includes(p)).forEach(p=>addPoints(p,1));else liars.forEach(p=>addPoints(p,res==='liar'?3:2));
-  if(res!=='town')confetti();
-  show(`<div class="stage big-c">${EMO(res==='town'?'party':'devil')}<div class="word">${res==='town'?'¡Ganan los inocentes!':'¡Gana el mentiroso!'}</div><p>Mentiroso${liars.length>1?'s':''}: <b>${liars.map(esc).join(', ')}</b></p><p>La palabra era <b style="color:var(--gold)">${esc(word)}</b></p></div><button class="btn" data-a="again">Otra ronda</button><button class="btn o" data-a="board">Ver puntajes</button><button class="btn o" data-a="home">Inicio</button>`,{again:liarDeal,board,home})};
+ const imps=shuffle(players).slice(0,liarCfg.n),alive=[...players];let i=0;
+ const pass=()=>{show(`<div class="big-c"><p>Pasa el celular a</p><div class="word">${esc(players[i])}</div></div>${roleCard(imps.includes(players[i]),word,liarCfg.hint?liarCfg.cat:'')}<button class="btn g" data-a="ok">Ya lo vi</button><button class="btn o" data-a="home">Salir</button>`,{home,ok:()=>{release();++i<players.length?pass():talk()}});holdCard()};
+ const talk=()=>{const first=rnd(alive);show(`<div class="stage big-c">${EMO('talk')}<p>Empieza</p><div class="word">${esc(first)}</div><p>Una palabra cada uno, en voz alta. Luego debatan.</p></div><button class="btn" data-a="vote">Votar</button><button class="btn o" data-a="home">Salir</button>`,{home,vote})};
+ const vote=()=>show(`<div class="big-c"><h2>¿Quién es el impostor?</h2><p class="mut" style="margin:8px 0">Señalen a la vez y toquen al más votado.</p></div>${alive.map(p=>`<button class="btn o" data-a="pick" data-v="${esc(p)}">${esc(p)}</button>`).join('')}<button class="btn y" data-a="talk">Empate: debatir más</button>`,{pick:out,talk});
+ const out=who=>{show(`<div class="stage big-c">${EMO('drum')}<div class="word">${esc(who)} es…</div></div>`);drumroll();
+  later(()=>{const hit=imps.includes(who);alive.splice(alive.indexOf(who),1);const left=alive.filter(p=>imps.includes(p)).length;
+   if(hit&&!left){fanfare();confetti();return show(`<div class="stage big-c">${EMO('target')}<div class="word">¡Era impostor!</div><p>${esc(who)}, última oportunidad: di la palabra secreta.</p></div><button class="btn g" data-a="r" data-v="0">No adivinó</button><button class="btn" data-a="r" data-v="1">¡Sí adivinó!</button>`,{r:v=>end(v==='0')})}
+   if(left&&left>=alive.length-left)return end(false);
+   hit?fanfare():boom();show(`<div class="stage big-c">${EMO(hit?'target':'devil')}<div class="word">${hit?'¡Era impostor!':'Era inocente'}</div><p>${esc(who)} queda fuera. ${hit?'Pero aún hay otro.':'El impostor sigue entre ustedes.'}</p></div><button class="btn" data-a="go">Siguiente ronda</button>`,{go:talk})},2000)};
+ const end=town=>{players.forEach(p=>{if(town&&!imps.includes(p))addPoints(p,2);if(!town&&imps.includes(p))addPoints(p,4)});fanfare();confetti();
+  show(`<div class="stage big-c">${EMO(town?'party':'devil')}<div class="word">${town?'¡Ganan los inocentes!':'¡Gana el impostor!'}</div><p>Impostor: <b>${imps.map(esc).join(', ')}</b></p><p>La palabra era <b style="color:var(--gold)">${esc(word)}</b></p></div><button class="btn" data-a="again">Otra ronda</button><button class="btn o" data-a="home">Inicio</button>`,{again:liarDeal,home})};
  pass()}
 
 /* ---------- Charadas y Palabra prohibida ---------- */
