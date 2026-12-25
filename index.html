@@ -316,10 +316,11 @@ function home(){stop();if(typeof cli!=='undefined'&&cli&&isHost){lastView='';ret
  show(`${scene()}
  <div class="hero"><h1><small>Juegos de Nochebuena</small>La Jarana</h1><p>Toda la familia, a jugar.</p></div>
  <button class="btn g" style="margin:0 0 18px;padding:20px" data-a="net">${I('phone')} Jugar cada uno en su celular</button>
+ <button class="btn y" style="margin:0 0 18px" data-a="board">${I('cup')} Marcador: personas y puntos</button>
  <div class="games">${GAMES.map(g=>`<button class="game${g[4]?' big':''}" style="--a:${g[3]}" data-a="go" data-v="${g[0]}">${I(g[0])}<b>${g[1]}</b><small>${g[2]}</small></button>`).join('')}</div>
  <div class="zig" style="margin-top:22px"></div>
  <button class="btn y" data-a="ai">${I('star')} Crear con IA</button>
- <div class="row"><button class="btn o" data-a="people">${I('people')} Jugadores (${players.length})</button><button class="btn o" data-a="board">${I('cup')} Puntajes</button></div>
+ <div class="row"><button class="btn o" data-a="people">${I('people')} Jugadores (${players.length})</button></div>
  <button class="btn o" data-a="mute">${muted?I('mute')+' Sonido apagado':I('sound')+' Sonido activado'}</button>
  <div style="display:flex;justify-content:center;margin-top:16px"><claude-share></claude-share></div>`,
  {net:()=>online(),go:v=>intro(v,({liar,charades,tabu,bomb,mas,vr})[v]),ai:()=>aiScreen(),people:()=>people(home),board,mute:()=>{muted=!muted;save('mute',muted);home()}});music('jingle')}
@@ -331,9 +332,14 @@ function people(next,min=0){stop();
  {home,del:v=>{players=players.filter(p=>p!==v);save('players',players);people(next,min)},ok:()=>next()});
  $('#f').onsubmit=e=>{e.preventDefault();const v=$('#n').value.trim();if(v&&!players.includes(v)){players.push(v);save('players',players);tone(700,.08)}people(next,min);$('#n').focus()}}
 
-function board(){const r=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
- show(head('Puntajes')+`<div class="card">${r.length?r.map(([n,p],i)=>`<div class="score"><span><i class="medal">${i+1}</i>${esc(n)}</span><span>${p} pts</span></div>`).join(''):'<p class="mut">Aún no hay puntos. ¡A jugar!</p>'}</div>${r.length?'<button class="btn o" data-a="zero">Reiniciar puntajes</button>':''}`,
- {home,zero:(_,b)=>{if(b.dataset.sure){scores={};save('scores',scores);board()}else{b.dataset.sure=1;b.textContent='Toca otra vez para borrar'}}})}
+const tablaPuntos=()=>[...new Set([...players,...Object.keys(scores)])].map(n=>[n,scores[n]||0]).sort((a,b)=>b[1]-a[1]);
+function board(){stop();const r=tablaPuntos();
+ show(head('Marcador')+`<div class="card"><form id="f" class="row"><input class="field" id="n" placeholder="Nombre de la persona" maxlength="18" autocomplete="off"><button class="btn g" style="flex:0 0 64px;margin:0" aria-label="Agregar persona">＋</button></form></div>
+ <div class="card">${r.length?r.map(([n,p],i)=>`<div class="score"><span><i class="medal">${i+1}</i>${esc(n)}<br><span class="mut">${p} ${Math.abs(p)===1?'punto':'puntos'}</span></span><span class="chips" style="flex-wrap:nowrap"><button class="chip" data-a="less" data-v="${esc(n)}" aria-label="Quitar un punto a ${esc(n)}">−1</button><button class="chip" data-a="more" data-v="${esc(n)}" aria-pressed="true" aria-label="Sumar un punto a ${esc(n)}">+1</button><button class="chip" data-a="del" data-v="${esc(n)}" aria-label="Borrar a ${esc(n)}">✕</button></span></div>`).join(''):'<p class="mut">Añade a las personas y súmales un punto cada vez que adivinen.</p>'}</div>${r.length?'<button class="btn o" data-a="zero">Puntos a cero</button>':''}`,
+ {home,more:v=>{addPoints(v,1);ding();board()},less:v=>{addPoints(v,-1);nope();board()},
+ del:(v,b)=>{if(b.dataset.sure){players=players.filter(p=>p!==v);delete scores[v];save('players',players);save('scores',scores);board()}else{b.dataset.sure=1;b.textContent='¿Borrar?'}},
+ zero:(_,b)=>{if(b.dataset.sure){scores={};save('scores',scores);board()}else{b.dataset.sure=1;b.textContent='Toca otra vez para borrar'}}});
+ $('#f').onsubmit=e=>{e.preventDefault();const v=$('#n').value.trim();if(v&&!players.includes(v)){players.push(v);save('players',players);tone(700,.08)}board();$('#n').focus()}}
 
 /* ---------- El Mentiroso ---------- */
 const liarCfg={cat:'Navidad',n:1,hint:true};
@@ -359,31 +365,35 @@ function liarDeal(){awake();const word=draw('liar'+liarCfg.cat,wordCats()[liarCf
  pass()}
 
 /* ---------- Charadas y Palabra prohibida ---------- */
-const tCfg={tema:'mix',cat:'Películas',mode:'mime',secs:60,teams:2};
+const tCfg={who:'team',tema:'mix',cat:'Películas',mode:'mime',secs:60,teams:2};
 const TEAM=[['#d3124f','Rojo'],['#0b8566','Verde'],['#ffb81c','Dorado'],['#1d8fe0','Azul']].map(([c,n])=>`<i class="dot" style="background:${c}"></i>Equipo ${n}`);
 const tabuDeck=t=>t==='clasico'?pool('tabu',TABU):MAZO[t]||pool('tabu',TABU.concat(...Object.values(MAZO)));
 const charades=()=>teamSetup('charades'), tabu=()=>teamSetup('tabu');
 function teamSetup(g){stop();const ch=g==='charades',cats=wordCats();if(!cats[tCfg.cat])tCfg.cat='Películas';const again=()=>teamSetup(g);
  show(head(ch?'Charadas':'Palabra prohibida')+(ch?`<div class="card"><h3>¿Cómo juegan?</h3>${chips('mode',[['mime','Actúo (mímica)'],['head','En la frente']],tCfg.mode)}<p class="mut" style="margin-top:10px">${tCfg.mode==='mime'?'Solo el actor mira la pantalla. Sin hablar ni hacer sonidos.':'Pon el celular en tu frente. Tu equipo te da pistas y toca la pantalla por ti.'}</p></div>
  <div class="card"><h3>Categoría</h3>${chips('cat',Object.keys(cats).map(c=>[c,c]),tCfg.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear otra con IA</button></div>`:`<div class="card"><h3>Tarjetas al azar</h3>${chips('tema',[['mix','Todo mezclado'],['Películas','Películas'],['Personajes','Personajes'],['clasico','Clásicas']],tCfg.tema)}</div><div class="card"><p>Haz que tu equipo adivine la palabra <b>sin decir</b> ninguna de las palabras en rojo. Alguien del otro equipo vigila.</p><button class="chip" data-a="ai" style="margin-top:10px">${I('star')} Crear más tarjetas con IA</button></div>`)
- +`<div class="card"><h3>Equipos</h3>${chips('teams',[2,3,4].map(n=>[n,n]),tCfg.teams)}<h3 style="margin-top:14px">Tiempo por turno</h3>${chips('secs',[45,60,90].map(n=>[n,n+' s']),tCfg.secs)}</div><button class="btn" data-a="play">¡Empezar!</button>`,
- {home,tema:v=>{tCfg.tema=v;again()},mode:v=>{tCfg.mode=v;again()},cat:v=>{tCfg.cat=v;again()},teams:v=>{tCfg.teams=+v;again()},secs:v=>{tCfg.secs=+v;again()},ai:()=>aiScreen(ch?'words':'tabu',again),play:()=>turn(g,Array(tCfg.teams).fill(0),0)})}
-function turn(g,pts,k){stop();const t=k%pts.length;
- const rank=pts.map((p,i)=>`<div class="score"><span>${TEAM[i]}</span><span>${p}</span></div>`).join('');
- show(head('Turno')+`<div class="big-c">${EMO('clock')}<div class="word">${TEAM[t]}</div></div><div class="card">${rank}</div><button class="btn g" data-a="go">¡Estamos listos!</button><button class="btn o" data-a="fin">Terminar y ver ganador</button>`,
- {home,go:()=>{awake();count(3)},fin:()=>{const m=Math.max(...pts),w=pts.map((p,i)=>p===m?TEAM[i]:null).filter(Boolean);fanfare();confetti();
+ +`<div class="card"><h3>¿Quién gana puntos?</h3>${chips('who',[['team','Equipos'],['person','Cada persona']],tCfg.who)}${tCfg.who==='team'?`<h3 style="margin-top:14px">Equipos</h3>${chips('teams',[2,3,4].map(n=>[n,n]),tCfg.teams)}`:'<p class="mut" style="margin-top:8px">Al acertar, eliges quién adivinó y se le suma 1 punto.</p>'}<h3 style="margin-top:14px">Tiempo por turno</h3>${chips('secs',[45,60,90].map(n=>[n,n+' s']),tCfg.secs)}</div><button class="btn" data-a="play">¡Empezar!</button>`,
+ {home,who:v=>{tCfg.who=v;again()},tema:v=>{tCfg.tema=v;again()},mode:v=>{tCfg.mode=v;again()},cat:v=>{tCfg.cat=v;again()},teams:v=>{tCfg.teams=+v;again()},secs:v=>{tCfg.secs=+v;again()},ai:()=>aiScreen(ch?'words':'tabu',again),play:function start(){if(tCfg.who==='person'&&players.length<2)return people(start,2);turn(g,Array(tCfg.teams).fill(0),0)}})}
+function turn(g,pts,k){stop();const t=k%pts.length,solo=tCfg.who==='person',actor=solo?players[k%players.length]:'';
+ const rank=(solo?tablaPuntos().map(([n,p])=>[esc(n),p]):pts.map((p,i)=>[TEAM[i],p])).map(([n,p])=>`<div class="score"><span>${n}</span><span>${p}</span></div>`).join('');
+ show(head('Turno')+`<div class="big-c">${EMO('clock')}${solo?`<p>${g==='tabu'?'Explica':'Actúa o adivina'}</p>`:''}<div class="word">${solo?esc(actor):TEAM[t]}</div></div><div class="card">${rank}</div><button class="btn g" data-a="go">¡Estamos listos!</button><button class="btn o" data-a="fin">Terminar y ver ganador</button>`,
+ {home,go:()=>{awake();count(3)},fin:()=>{const all=solo?tablaPuntos().map(([n,p])=>[esc(n),p]):pts.map((p,i)=>[TEAM[i],p]),m=Math.max(...all.map(x=>x[1])),w=all.filter(x=>x[1]===m).map(x=>x[0]);fanfare();confetti();
   show(`<div class="stage big-c">${EMO('cup')}<div class="word">${w.length>1?'¡Empate!':w[0]}</div><p>${w.length>1?w.join(' y '):'¡Campeones!'} · ${m} puntos</p></div><button class="btn" data-a="home">Inicio</button>`,{home})}});
  function count(n){if(!n){ding();return play()}tone(500,.12);show(`<div class="stage big-c"><div class="word" style="font-size:150px">${n}</div></div>`);later(()=>count(n-1),800)}
  function play(){music('race');let left=tCfg.secs,cur,log=[];const end=Date.now()+left*1000;
-  show(`<div class="timer" id="t">${left}</div><div class="card stage" id="w" aria-live="polite"></div><div class="row"><button class="btn" data-a="skip">${I('next')} Pasar</button><button class="btn g" data-a="ok">${I('ok')} ¡Acertó!</button></div><button class="btn o" data-a="home">Salir</button>`,
-  {home,ok:()=>{log.push([cur,1]);ding();next()},skip:()=>{log.push([cur,0]);nope();next()}});
-  function next(){if(g==='tabu'){const c=draw('tabu-'+tCfg.tema,tabuDeck(tCfg.tema));cur=c[0];const tipo=Object.keys(MAZO).find(k=>MAZO[k].includes(c));$('#w').innerHTML=`${tipo?`<p><b>${tipo==='Películas'?'PELÍCULA':'PERSONAJE'}</b></p>`:''}<div class="word" style="color:var(--green)">${esc(c[0])}</div><p>No digas:</p><div>${c.slice(1).map(x=>`<span class="no">${esc(x)}</span>`).join('')}</div>`}
+  show(`<div class="timer" id="t">${left}</div><div class="card stage" id="w" aria-live="polite"></div><div id="pick"></div><div class="row"><button class="btn" data-a="skip">${I('next')} Pasar</button><button class="btn g" data-a="ok">${I('ok')} ¡Acertó!</button></div><button class="btn o" data-a="home">Salir</button>`,
+  {home,ok:()=>{if(!solo){log.push([cur,1]);ding();return next()}pick()},skip:()=>{log.push([cur,0]);nope();next()}});
+  function pick(){const box=$('#pick'),names=players.filter(p=>p!==actor||(g!=='tabu'&&tCfg.mode==='head'));
+   box.innerHTML=`<div class="card"><h3>¿Quién adivinó?</h3><div class="chips">${names.map((n,i)=>`<button class="chip" data-i="${i}">${esc(n)}</button>`).join('')}<button class="chip" data-i="-1">Cancelar</button></div></div>`;
+   box.scrollIntoView({block:'nearest'});
+   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{box.innerHTML='';const n=names[+b.dataset.i];if(n){addPoints(n,1);log.push([cur,1,n]);ding();next()}})}
+  function next(){$('#pick').innerHTML='';if(g==='tabu'){const c=draw('tabu-'+tCfg.tema,tabuDeck(tCfg.tema));cur=c[0];const tipo=Object.keys(MAZO).find(k=>MAZO[k].includes(c));$('#w').innerHTML=`${tipo?`<p><b>${tipo==='Películas'?'PELÍCULA':'PERSONAJE'}</b></p>`:''}<div class="word" style="color:var(--green)">${esc(c[0])}</div><p>No digas:</p><div>${c.slice(1).map(x=>`<span class="no">${esc(x)}</span>`).join('')}</div>`}
    else{cur=draw('ch'+tCfg.cat,wordCats()[tCfg.cat]);$('#w').innerHTML=`<div class="word">${esc(cur)}</div>`}}
   next();
   (function tick(){const s=Math.max(0,Math.ceil((end-Date.now())/1000));if(s!==left){left=s;$('#t').textContent=s;if(s<=10&&s){$('#t').classList.add('low');tone(700,.07)}}
    if(!s){boom();return over(log)}later(tick,200)})()}
- function over(log){stop();const n=log.filter(x=>x[1]).length;pts[t]+=n;if(n)confetti();
-  show(`<div class="big-c">${EMO('clock')}<h2>¡Tiempo!</h2><div class="word">${n} ${n===1?'punto':'puntos'}</div></div><div class="card">${log.map(([w,o])=>`<div class="score"><span>${esc(w)}</span><span>${I(o?'ok':'next')}</span></div>`).join('')||'<p class="mut">Sin respuestas esta vez.</p>'}</div><button class="btn" data-a="next">Siguiente equipo</button>`,{next:()=>turn(g,pts,k+1)})}}
+ function over(log){stop();const n=log.filter(x=>x[1]).length;if(!solo)pts[t]+=n;if(n)confetti();
+  show(`<div class="big-c">${EMO('clock')}<h2>¡Tiempo!</h2><div class="word">${n} ${n===1?'punto':'puntos'}</div></div><div class="card">${log.map(([w,o,q])=>`<div class="score"><span>${esc(w)}${q?`<br><span class="mut">Adivinó ${esc(q)}</span>`:''}</span><span>${I(o?'ok':'next')}</span></div>`).join('')||'<p class="mut">Sin respuestas esta vez.</p>'}</div><button class="btn" data-a="next">${solo?'Siguiente turno':'Siguiente equipo'}</button>`,{next:()=>turn(g,pts,k+1)})}}
 
 /* ---------- La bomba ---------- */
 function bomb(){stop();if(players.length<2)return people(bomb,2);
