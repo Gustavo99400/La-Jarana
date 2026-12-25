@@ -359,14 +359,15 @@ function liarDeal(){awake();const word=draw('liar'+liarCfg.cat,wordCats()[liarCf
  pass()}
 
 /* ---------- Charadas y Palabra prohibida ---------- */
-const tCfg={cat:'Películas',mode:'mime',secs:60,teams:2};
+const tCfg={tema:'mix',cat:'Películas',mode:'mime',secs:60,teams:2};
 const TEAM=[['#d3124f','Rojo'],['#0b8566','Verde'],['#ffb81c','Dorado'],['#1d8fe0','Azul']].map(([c,n])=>`<i class="dot" style="background:${c}"></i>Equipo ${n}`);
+const tabuDeck=t=>t==='clasico'?pool('tabu',TABU):MAZO[t]||pool('tabu',TABU.concat(...Object.values(MAZO)));
 const charades=()=>teamSetup('charades'), tabu=()=>teamSetup('tabu');
 function teamSetup(g){stop();const ch=g==='charades',cats=wordCats();if(!cats[tCfg.cat])tCfg.cat='Películas';const again=()=>teamSetup(g);
  show(head(ch?'Charadas':'Palabra prohibida')+(ch?`<div class="card"><h3>¿Cómo juegan?</h3>${chips('mode',[['mime','Actúo (mímica)'],['head','En la frente']],tCfg.mode)}<p class="mut" style="margin-top:10px">${tCfg.mode==='mime'?'Solo el actor mira la pantalla. Sin hablar ni hacer sonidos.':'Pon el celular en tu frente. Tu equipo te da pistas y toca la pantalla por ti.'}</p></div>
- <div class="card"><h3>Categoría</h3>${chips('cat',Object.keys(cats).map(c=>[c,c]),tCfg.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear otra con IA</button></div>`:`<div class="card"><p>Haz que tu equipo adivine la palabra <b>sin decir</b> ninguna de las palabras en rojo. Alguien del otro equipo vigila.</p><button class="chip" data-a="ai" style="margin-top:10px">${I('star')} Crear más tarjetas con IA</button></div>`)
+ <div class="card"><h3>Categoría</h3>${chips('cat',Object.keys(cats).map(c=>[c,c]),tCfg.cat)}<button class="chip" data-a="ai" style="margin-top:8px">${I('star')} Crear otra con IA</button></div>`:`<div class="card"><h3>Tarjetas al azar</h3>${chips('tema',[['mix','Todo mezclado'],['Películas','Películas'],['Personajes','Personajes'],['clasico','Clásicas']],tCfg.tema)}</div><div class="card"><p>Haz que tu equipo adivine la palabra <b>sin decir</b> ninguna de las palabras en rojo. Alguien del otro equipo vigila.</p><button class="chip" data-a="ai" style="margin-top:10px">${I('star')} Crear más tarjetas con IA</button></div>`)
  +`<div class="card"><h3>Equipos</h3>${chips('teams',[2,3,4].map(n=>[n,n]),tCfg.teams)}<h3 style="margin-top:14px">Tiempo por turno</h3>${chips('secs',[45,60,90].map(n=>[n,n+' s']),tCfg.secs)}</div><button class="btn" data-a="play">¡Empezar!</button>`,
- {home,mode:v=>{tCfg.mode=v;again()},cat:v=>{tCfg.cat=v;again()},teams:v=>{tCfg.teams=+v;again()},secs:v=>{tCfg.secs=+v;again()},ai:()=>aiScreen(ch?'words':'tabu',again),play:()=>turn(g,Array(tCfg.teams).fill(0),0)})}
+ {home,tema:v=>{tCfg.tema=v;again()},mode:v=>{tCfg.mode=v;again()},cat:v=>{tCfg.cat=v;again()},teams:v=>{tCfg.teams=+v;again()},secs:v=>{tCfg.secs=+v;again()},ai:()=>aiScreen(ch?'words':'tabu',again),play:()=>turn(g,Array(tCfg.teams).fill(0),0)})}
 function turn(g,pts,k){stop();const t=k%pts.length;
  const rank=pts.map((p,i)=>`<div class="score"><span>${TEAM[i]}</span><span>${p}</span></div>`).join('');
  show(head('Turno')+`<div class="big-c">${EMO('clock')}<div class="word">${TEAM[t]}</div></div><div class="card">${rank}</div><button class="btn g" data-a="go">¡Estamos listos!</button><button class="btn o" data-a="fin">Terminar y ver ganador</button>`,
@@ -376,7 +377,7 @@ function turn(g,pts,k){stop();const t=k%pts.length;
  function play(){music('race');let left=tCfg.secs,cur,log=[];const end=Date.now()+left*1000;
   show(`<div class="timer" id="t">${left}</div><div class="card stage" id="w" aria-live="polite"></div><div class="row"><button class="btn" data-a="skip">${I('next')} Pasar</button><button class="btn g" data-a="ok">${I('ok')} ¡Acertó!</button></div><button class="btn o" data-a="home">Salir</button>`,
   {home,ok:()=>{log.push([cur,1]);ding();next()},skip:()=>{log.push([cur,0]);nope();next()}});
-  function next(){if(g==='tabu'){const c=draw('tabu',pool('tabu',TABU));cur=c[0];$('#w').innerHTML=`<div class="word" style="color:var(--green)">${esc(c[0])}</div><p>No digas:</p><div>${c.slice(1).map(x=>`<span class="no">${esc(x)}</span>`).join('')}</div>`}
+  function next(){if(g==='tabu'){const c=draw('tabu-'+tCfg.tema,tabuDeck(tCfg.tema));cur=c[0];const tipo=Object.keys(MAZO).find(k=>MAZO[k].includes(c));$('#w').innerHTML=`${tipo?`<p><b>${tipo==='Películas'?'PELÍCULA':'PERSONAJE'}</b></p>`:''}<div class="word" style="color:var(--green)">${esc(c[0])}</div><p>No digas:</p><div>${c.slice(1).map(x=>`<span class="no">${esc(x)}</span>`).join('')}</div>`}
    else{cur=draw('ch'+tCfg.cat,wordCats()[tCfg.cat]);$('#w').innerHTML=`<div class="word">${esc(cur)}</div>`}}
   next();
   (function tick(){const s=Math.max(0,Math.ceil((end-Date.now())/1000));if(s!==left){left=s;$('#t').textContent=s;if(s<=10&&s){$('#t').classList.add('low');tone(700,.07)}}
@@ -460,6 +461,7 @@ async function generate(back){const q=$('#q').value.trim(),kind=ai.kind;
  finally{ai.busy=false}}
 
 </script>
+<script src="mazo.js"></script>
 <script src="fx.js"></script>
 <script src="red.js"></script>
 <script>
