@@ -147,6 +147,13 @@ body.danger main .emo,body.danger .bomb{animation:shake .15s linear infinite}
 .orb.ring{animation:ring .5s}@keyframes ring{40%{transform:scale(1.12) rotate(7deg);filter:brightness(1.8);box-shadow:0 0 50px #fff}}
 .door{background:repeating-linear-gradient(45deg,#c8102e 0 22px,#d9273f 22px 44px);border-color:var(--gold);box-shadow:none}
 .door::after{content:'';position:absolute;top:0;bottom:0;width:34px;background:var(--gold)}.door.l::after{right:-6px}.door.r::after{left:-6px}
+/* fondo en calma */
+.ball,.sleigh,.game::before,.game.big svg,.btn::after{animation:none!important}
+.btn::after{display:none}
+.sleigh{transform:translate(20px,8px)}
+.bulb{animation-duration:2.6s}.star{animation-duration:3s}
+.game svg{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle,#ffffff55 0,#ffffff1c 55%,transparent 70%);filter:drop-shadow(0 4px 3px #0006)}
+.game.big svg{width:138px;height:138px}
 </style>
 <canvas id="snow"></canvas><canvas id="fx"></canvas>
 <div class="picado" id="lights" aria-hidden="true"></div>
