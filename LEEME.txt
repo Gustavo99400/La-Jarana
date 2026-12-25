@@ -1,0 +1,6 @@
+LA JARANA
+Subir: entra a vercel.com/drop, elige este .zip, ponle nombre (la-jarana) y toca Deploy.
+IA (opcional): en el proyecto de Vercel > Settings > Environment Variables agrega
+  ANTHROPIC_API_KEY  (tu clave de console.anthropic.com, tiene costo por uso)
+  IA_PIN             (una clave familiar que tú inventes)
+y vuelve a desplegar (Deployments > Redeploy).
