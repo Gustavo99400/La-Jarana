@@ -170,7 +170,7 @@ liar:{name:'El Mentiroso',min:3,
   const max=ids.length>=7?3:ids.length>=5?2:1;
   Object.assign(G,{ph:'role',ids,cat,word,imps:shuffle(ids).slice(0,Math.min(pick.imp||1,max)),alive:[...ids],hint:pick.hint!==false,seen:{},votes:{},out:null,round:1,first:rnd(ids),town:false})},
  view(p){const h=p.id===me.id,inG=G.ids.includes(p.id),imp=G.imps.includes(p.id),live=G.alive.includes(p.id);
-  const card=inG?{imp,word:imp?'':G.word,hint:imp&&G.hint?G.cat:''}:null;
+  const card=inG?{imp,word:imp?'':G.word,hint:imp&&G.hint?hintFor(G.word,G.cat):''}:null;
   const v={title:'El Mentiroso',card,round:'liar'+G.n+G.ph+G.round};
   if(G.ph==='role')return{...v,small:`${G.ids.filter(i=>G.seen[i]).length} de ${G.ids.length} listos`,buttons:inG&&!G.seen[p.id]?[{a:'seen',t:'Ya vi mi rol',s:'g'}]:[],host:h?[{a:'_skip',t:'Empezar a hablar'}]:[]};
   if(G.ph==='talk')return{...v,small:`Ronda ${G.round} · empieza`,big:name(G.first),text:live?'Una palabra cada uno, en voz alta. Luego debatan.':'Quedaste fuera. ¡No des pistas!',host:h?[{a:'_skip',t:'Abrir votación',s:'y'}]:[]};
